@@ -135,62 +135,78 @@ mod tests {
 
         #[test]
         fn into_tagged() {
-            let ptr = u64::MAX as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
             let count = 0xDEAD;
-            let res = pack!((count, sign_erase(ptr as u64)): 48);
+            let res = pack!((count, sign_erase(ptr.expose_provenance() as u64)): 48);
             assert_eq!(res, 0xDEAD_FFFF_FFFF_FFFF);
 
-            let ptr2 = 0xDEAD_BEEF as *const u8;
-            let res = pack!((count, sign_erase(ptr2 as u64)): 48);
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
+            let res = pack!((count, sign_erase(ptr2.expose_provenance() as u64)): 48);
             assert_eq!(res, 0xDEAD_0000_DEAD_BEEF);
 
             let ptr: *const u8 = null();
-            assert_eq!(pack!((0, ptr as u64): 48), 0);
+            assert_eq!(pack!((0, ptr.expose_provenance() as u64): 48), 0);
         }
 
         #[test]
         fn from_tagged() {
-            let ptr = u64::MAX as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
             let count = 0xDEAD;
             let res = 0xDEAD_FFFF_FFFF_FFFF;
 
             let (v1, v2) = unpack!((res): 48);
 
-            assert_eq!((v1, sign_extend(v2)), (count, ptr as u64));
+            assert_eq!(
+                (v1, sign_extend(v2)),
+                (count, ptr.expose_provenance() as u64)
+            );
 
-            let ptr2 = 0xDEAD_BEEF as *const u8;
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
             let res = 0xDEAD_0000_DEAD_BEEF;
 
             let (v1, v2) = unpack!((res): 48);
 
-            assert_eq!((v1, sign_extend(v2)), (count, ptr2 as u64));
+            assert_eq!(
+                (v1, sign_extend(v2)),
+                (count, ptr2.expose_provenance() as u64)
+            );
 
             let ptr: *const u8 = null();
-            assert_eq!(unpack!((0_u64): 48), (0, ptr as u64));
+            assert_eq!(unpack!((0_u64): 48), (0, ptr.expose_provenance() as u64));
         }
 
         #[test]
         fn tagged() {
-            let ptr = u64::MAX as *const u8;
-            let ptr2 = 0xDEAD_BEEF as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
             let count = 0xDEAD;
 
-            let (v1, v2) = unpack!((pack!((count, sign_erase(ptr as u64)): 48)): 48);
+            let (v1, v2) =
+                unpack!((pack!((count, sign_erase(ptr.expose_provenance() as u64)): 48)): 48);
 
-            assert_eq!((v1, sign_extend(v2)), (count, ptr as u64));
+            assert_eq!(
+                (v1, sign_extend(v2)),
+                (count, ptr.expose_provenance() as u64)
+            );
 
-            let (v1, v2) = unpack!((pack!((count, sign_erase(ptr2 as u64)): 48)): 48);
+            let (v1, v2) =
+                unpack!((pack!((count, sign_erase(ptr2.expose_provenance() as u64)): 48)): 48);
 
-            assert_eq!((v1, sign_extend(v2)), (count, ptr2 as u64));
+            assert_eq!(
+                (v1, sign_extend(v2)),
+                (count, ptr2.expose_provenance() as u64)
+            );
 
             let data = &4242;
             let count = 42;
-            let ptr = pack!((count, data as *const i32 as u64): 48);
+            let ptr = pack!((count, (data as *const i32).expose_provenance() as u64): 48);
             let (count_, data_): (_, u64) = unpack!((ptr): 48);
             assert_eq!(count, count_);
             // SAFETY:
             // ptr to data or data was not modified, if components_as_tagged + from_tagged work as intended
-            assert_eq!(*data, unsafe { *(sign_extend(data_) as *const i32) });
+            assert_eq!(*data, unsafe {
+                *core::ptr::with_exposed_provenance::<i32>(sign_extend(data_) as usize)
+            });
         }
     }
 
@@ -199,59 +215,66 @@ mod tests {
 
         #[test]
         fn into_dword() {
-            let ptr = u64::MAX as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
             let count = 0xDEAD;
-            let res = pack!((count, ptr as u128): 64);
+            let res = pack!((count, ptr.expose_provenance() as u128): 64);
             assert_eq!(res, 0xDEAD_u128 << 64 | u64::MAX as u128);
 
-            let ptr2 = 0xDEAD_BEEF as *const u8;
-            let res = pack!((count, ptr2 as u128): 64);
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
+            let res = pack!((count, ptr2.expose_provenance() as u128): 64);
             assert_eq!(res, 0xDEAD_u128 << 64 | 0xDEAD_BEEF_u128);
 
             let ptr: *const u8 = null();
-            assert_eq!(pack!((0, ptr as u128): 64), 0);
+            assert_eq!(pack!((0, ptr.expose_provenance() as u128): 64), 0);
         }
 
         #[test]
         fn from_dword() {
-            let ptr = u64::MAX as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
             let count = 0xDEAD;
             let res = 0xDEAD_u128 << 64 | u64::MAX as u128;
 
-            assert_eq!(unpack!((res): 64), (count, ptr as u128));
+            assert_eq!(unpack!((res): 64), (count, ptr.expose_provenance() as u128));
 
-            let ptr2 = 0xDEAD_BEEF as *const u8;
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
             let res = 0xDEAD_u128 << 64 | 0xDEAD_BEEF_u128;
 
-            assert_eq!(unpack!((res): 64), (count, ptr2 as u128));
+            assert_eq!(
+                unpack!((res): 64),
+                (count, ptr2.expose_provenance() as u128)
+            );
 
             let ptr: *const u8 = null();
-            assert_eq!(unpack!((0_u128): 64), (0, ptr as u128));
+            assert_eq!(unpack!((0_u128): 64), (0, ptr.expose_provenance() as u128));
         }
 
         #[test]
         fn dword() {
-            let ptr = u64::MAX as *const u8;
-            let ptr2 = 0xDEAD_BEEF as *const u8;
+            let ptr = core::ptr::with_exposed_provenance::<u8>(usize::MAX);
+            let ptr2 = core::ptr::with_exposed_provenance::<u8>(0xDEAD_BEEF);
             let count = 0xDEAD;
 
             assert_eq!(
-                unpack!((pack!((count, ptr as u128): 64)): 64),
-                (count, ptr as u128)
+                unpack!((pack!((count, ptr.expose_provenance() as u128): 64)): 64),
+                (count, ptr.expose_provenance() as u128)
             );
             assert_eq!(
-                unpack!((pack!((count, ptr2 as u128): 64)): 64),
-                (count, ptr2 as u128)
+                unpack!((pack!((count, ptr2.expose_provenance() as u128): 64)): 64),
+                (count, ptr2.expose_provenance() as u128)
             );
 
             let data = &4242;
             let count = 42;
-            let val = pack!((count, (data as *const i32).cast::<u8>() as u128): 64);
+            let val =
+                pack!((count, (data as *const i32).cast::<u8>().expose_provenance() as u128): 64);
             let (count_, data_): (_, u128) = unpack!((val): 64);
             assert_eq!(count, count_);
             // Safety:
             // ptr to data or data was not modified, if components_as_tagged + from_tagged work as intended
-            assert_eq!(unsafe { *(data_ as *const i32) }, *data);
+            assert_eq!(
+                unsafe { *core::ptr::with_exposed_provenance::<i32>(data_ as usize) },
+                *data
+            );
         }
     }
 
