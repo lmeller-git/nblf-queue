@@ -99,6 +99,13 @@ Non-pooled queues store items in atomically updated slots, restricting the store
   run();
 ```
 
+### Performance
+
+[`StaticQueue`](https://docs.rs/nblf-queue/latest/nblf_queue/array/queue/struct.StaticQueue.html) and [`Queue`](https://docs.rs/nblf-queue/latest/nblf_queue/owned/queue/struct.Queue.html) are competitive with `crossbeam::ArrayQueue`: on par or faster in SPSC and MPSC workloads, and about 15% slower under 2x2 MPMC contention.
+`Pooled` and `Dynamic` variants add additional overhead and are slower than the base queues in all benchmarked cases.
+
+Local benchmarking results can be found in [`benches/README.md`](https://github.com/lmeller-git/nblf-queue/blob/main/benches/README.md).
+
 ### Choosing a queue type
 
 Do you have an allocator? -> Use a non-static Queue.
