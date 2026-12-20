@@ -16,7 +16,6 @@ impl<S> NewSized for QueueCore<BoxedBuffer<S>>
 where
     S: Default,
 {
-    #[track_caller]
     fn with_size(size: usize) -> Self {
         Self::new_in(BoxedBuffer::new(size))
     }
@@ -42,14 +41,12 @@ where
 {
     /// Constructs a new `DynamicQueue` with capacity `size` and slot type `Auto`.
     /// `T` must fit into the chosen slot type
-    #[track_caller]
     pub fn new(size: usize) -> Self {
         Self::with_slot::<Auto>(size)
     }
 
     /// Constructs a new `DynamicQueue` with capacity `size` and slot type `S`.
     /// `T` must fit into the slot type `S`
-    #[track_caller]
     pub fn with_slot<S>(size: usize) -> DynamicQueue<T, S>
     where
         S: SlotType<T>,

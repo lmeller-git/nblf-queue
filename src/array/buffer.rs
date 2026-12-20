@@ -1,17 +1,30 @@
-use core::array;
-
-use crate::core::buffer::Buffer;
+use crate::core::{buffer::Buffer, slot::Slot};
 
 pub(crate) struct ArrayBuf<const N: usize, S> {
     inner: [S; N],
 }
 
+#[cfg(any(feature = "pool", loom, echeneis))]
 impl<const N: usize, S: Default> ArrayBuf<N, S> {
-    #[track_caller]
     pub(crate) fn new() -> Self {
         Self {
-            inner: array::from_fn(|_| S::default()),
+            inner: core::array::from_fn(|_| S::default()),
         }
+    }
+}
+
+impl<const N: usize, S: Slot> ArrayBuf<N, S> {
+    /// Const version of `new` for slots.
+    #[cfg(not(any(loom, echeneis)))]
+    pub(crate) const fn new_slots() -> Self {
+        Self {
+            inner: [S::CONST_NEW; N],
+        }
+    }
+
+    #[cfg(any(loom, echeneis))]
+    pub(crate) fn new_slots() -> Self {
+        Self::new()
     }
 }
 

@@ -52,6 +52,17 @@ Non-pooled queues store items in atomically updated slots, restricting the store
   run();
 ```
 
+[`StaticQueue`](https://docs.rs/nblf-queue/latest/nblf_queue/array/queue/struct.StaticQueue.html) in a `static`:
+
+```rust
+use nblf_queue::{StaticQueue, MPMCQueue};
+
+static QUEUE: StaticQueue<u32, 2> = StaticQueue::new();
+
+assert!(QUEUE.push(42).is_ok());
+assert_eq!(QUEUE.pop(), Some(42));
+```
+
 [`PooledStaticQueue`](https://docs.rs/nblf-queue/latest/nblf_queue/array/queue/pooled_static/struct.PooledStaticQueue.html):
 
 ```rust
@@ -150,8 +161,8 @@ Storage types will be chosen automatically, unless sepcified explicitly.
 >
 > **Tagged64 Safety**
 >
-> Sending ptr-types via [`core::slots::Tagged64`](https://docs.rs/nblf-queue/latest/nblf_queue/core/slots/tagged64/struct.Tagged64.html) slots is not safe if more than 48 bits are used for pointers.
-> This is currently enforced with a runtime check, however some unsafe usages may be missed by this check.
+> Sending ptr-types via [`core::slots::Tagged64`](https://docs.rs/nblf-queue/latest/nblf_queue/core/slots/tagged64/struct.Tagged64.html) slots is only possible if at most 48 bits are used for pointers (feature `unsafe-ptr48`).
+> This is checked for each pushed pointer. Pushing a pointer that is not representable with 48 bits panics.
 
 ### Feature Flags
 
@@ -160,7 +171,7 @@ Storage types will be chosen automatically, unless sepcified explicitly.
 - `pool`: Enables pooled queues, which may store any type.
 - `dynamic`: Enables dynamic queues, which may be dynamically resized. Depends on `alloc`.
 - `atomic-fallback`: Uses `portable-atomic` `fallback` feature for atomics if necessary. It is discouraged to use this feature, as `fallback` internally uses locks.
-- `unsafe-ptr48`: implements AsPackedValue for pointers on `x86-64` and `aarch64`. This feature is safe to use if 48 or less bits are used for pointers on the target platform.
+- `unsafe-ptr48`: implements AsPackedValue for pointers on `x86-64` and `aarch64`. Pushing a pointer that uses more than 48 bits panics. The ptr which caused the failure is leaked.
 - `default`: `pool`
 
 ### Python Bindings

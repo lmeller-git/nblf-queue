@@ -15,7 +15,7 @@ use core::{
 /// - both `decode` and `encode` must be atomic and non-blocking
 /// - `decode` must only be called on a value returned by `encode`
 /// - the encoded value must be reconstructable fully from the lower `MIN_BIT_WIDTH` bits
-/// - `is_rt_safe` must return false (or panic/not compile), if it is not safe to encode the payload in `MIN_BIT_WIDTH` under the runtime environment.
+/// - `encode` should panic or fail to compile, if the passed value is not reconstructable from the lower `MIN_BIT_WIDTH` bits. This is not checked anywhere else.
 pub unsafe trait AsPackedValue: Sized {
     /// The minimal bit width from which this type may be reconstructed.
     const MIN_BIT_WIDTH: usize;
@@ -27,9 +27,6 @@ pub unsafe trait AsPackedValue: Sized {
     /// # SAFETY
     /// The caller must ensure that the passed value is a valid value returned by `encode`
     unsafe fn decode(raw: TruncatedU64<Self>) -> Self;
-
-    /// Validates wether self is actually safe to pack into `Self::MIN_BIT_WIDTH` bits at runtime.
-    fn is_rt_safe() -> bool;
 }
 
 /// An U64, with the upper N bits set to 0.
@@ -99,10 +96,6 @@ macro_rules! atomic_encode_primitive {
             unsafe fn decode(raw: $crate::core::TruncatedU64<Self>) -> Self {
                 (raw.read()) as Self
             }
-
-            fn is_rt_safe() -> bool {
-                true
-            }
         }
     };
 }
@@ -121,10 +114,6 @@ macro_rules! atomic_encode_non_zero_primitive {
             unsafe fn decode(raw: $crate::core::TruncatedU64<Self>) -> Self {
                 Self::new(raw.read() as $raw)
                     .expect("trying to construct a NonZero from a zero value")
-            }
-
-            fn is_rt_safe() -> bool {
-                true
             }
         }
     };
@@ -156,45 +145,34 @@ unsafe impl AsPackedValue for () {
     // Safety:
     // nothing to do
     unsafe fn decode(_raw: TruncatedU64<Self>) -> Self {}
-
-    fn is_rt_safe() -> bool {
-        true
-    }
 }
 
 // TODO for targets with ptr width <=48 bits, we could also atomic_encode_primitive ptrs + usize
 
-/// Some `x86_64` and `aarch64` based hardware has support for level 5 pagetables / use more than 48 bits for pointers. These implementations are not safe on hardware using more that 48 bits for pointers.
-/// This invariant will be checked at runtime. Since the runtime check may miss some cases, this needs to (unsafely) be manually enabled
+/// Some `x86_64` and `aarch64` based hardware has support for level 5 pagetables / use more than 48 bits for pointers.
+/// This invariant will be checked at runtime. If a pointer is not reconstructable at runtime, `encode` will panic.
 #[cfg(all(
     any(target_arch = "x86_64", target_arch = "aarch64"),
     feature = "unsafe-ptr48"
 ))]
 mod bit64 {
     use super::*;
+    use crate::utils::{sign_erase, sign_extend};
 
-    fn assert_ptr_safety() -> bool {
-        let stack_dummy = 0u8;
-        for ptr in [&stack_dummy as *const u8, core::ptr::dangling()] {
-            let addr = ptr.expose_provenance();
-            let top_16 = addr >> 48;
-            let bit_47 = (addr >> 47) & 1;
-
-            if !(bit_47 == 0 && top_16 == 0) || (bit_47 == 1 && top_16 == 0xFFFF) {
-                #[cfg(feature = "std")]
-                eprintln!(
-                    "Pointer {ptr:p} exceeds 48-bit address space! AsPackedValue is unsafe here. Consider using a PooledQueue, a Tagged128 Slot or a custom ptrlike value encodeable in <= 48bits."
-                );
-                return false;
-            }
-        }
-        true
+    /// Checks that `addr` is reconstructable from its lower 48 bits using sign extension.
+    ///
+    /// Panics if this is not the case.
+    fn checked_ptr48(addr: u64) -> u64 {
+        assert_eq!(
+            sign_extend(sign_erase(addr)),
+            addr,
+            "pointer {addr:#x} is not representable with 48 bits. Consider using a `Tagged128` or a `PooledQueue`."
+        );
+        addr
     }
 
     // Safety:
-    // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-    //
-    // WARNING: This implementation is unsound on systems using more than 48 bits
+    // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
     unsafe impl<T> AsPackedValue for *const T
     where
         T: Sized,
@@ -202,22 +180,16 @@ mod bit64 {
         const MIN_BIT_WIDTH: usize = 48;
 
         fn encode(zelf: Self) -> TruncatedU64<Self> {
-            TruncatedU64::new(zelf.expose_provenance() as u64)
+            TruncatedU64::new(checked_ptr48(zelf.expose_provenance() as u64))
         }
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
-            core::ptr::with_exposed_provenance(crate::utils::sign_extend(raw.read()) as usize)
-        }
-
-        fn is_rt_safe() -> bool {
-            assert_ptr_safety()
+            core::ptr::with_exposed_provenance(sign_extend(raw.read()) as usize)
         }
     }
 
     // Safety:
-    // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-    //
-    // WARNING: This implementation is unsound on systems using more than 48 bits
+    // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
     unsafe impl<T> AsPackedValue for *mut T
     where
         T: Sized,
@@ -225,22 +197,16 @@ mod bit64 {
         const MIN_BIT_WIDTH: usize = 48;
 
         fn encode(zelf: Self) -> TruncatedU64<Self> {
-            TruncatedU64::new(zelf.expose_provenance() as u64)
+            TruncatedU64::new(checked_ptr48(zelf.expose_provenance() as u64))
         }
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
-            core::ptr::with_exposed_provenance_mut(crate::utils::sign_extend(raw.read()) as usize)
-        }
-
-        fn is_rt_safe() -> bool {
-            assert_ptr_safety()
+            core::ptr::with_exposed_provenance_mut(sign_extend(raw.read()) as usize)
         }
     }
 
     // Safety:
-    // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-    //
-    // WARNING: This implementation is unsound on systems using more than 48 bits
+    // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
     unsafe impl<T> AsPackedValue for NonNull<T>
     where
         T: Sized,
@@ -248,70 +214,48 @@ mod bit64 {
         const MIN_BIT_WIDTH: usize = 48;
 
         fn encode(zelf: Self) -> TruncatedU64<Self> {
-            TruncatedU64::new(zelf.as_ptr().expose_provenance() as u64)
+            TruncatedU64::new(checked_ptr48(zelf.as_ptr().expose_provenance() as u64))
         }
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             Self::new(core::ptr::with_exposed_provenance_mut(
-                crate::utils::sign_extend(raw.read()) as usize,
+                sign_extend(raw.read()) as usize,
             ))
             .expect("tried to recosntruct a NonNull from 0")
-        }
-
-        fn is_rt_safe() -> bool {
-            assert_ptr_safety()
         }
     }
 
     // Safety:
-    // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-    //
-    // WARNING: This implementation is unsound on systems using more than 48 bits
+    // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
     unsafe impl<T> AsPackedValue for &'static T {
         const MIN_BIT_WIDTH: usize = 48;
 
         fn encode(zelf: Self) -> TruncatedU64<Self> {
-            TruncatedU64::new((zelf as *const T).expose_provenance() as u64)
+            TruncatedU64::new(checked_ptr48((zelf as *const T).expose_provenance() as u64))
         }
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called on a value created by `encode` and the reference is still valid
-            unsafe {
-                &*(core::ptr::with_exposed_provenance(
-                    crate::utils::sign_extend(raw.read()) as usize
-                ))
-            }
-        }
-
-        fn is_rt_safe() -> bool {
-            assert_ptr_safety()
+            unsafe { &*(core::ptr::with_exposed_provenance(sign_extend(raw.read()) as usize)) }
         }
     }
 
     // Safety:
-    // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-    //
-    // WARNING: This implementation is unsound on systems using more than 48 bits
+    // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
     unsafe impl<T> AsPackedValue for &'static mut T {
         const MIN_BIT_WIDTH: usize = 48;
 
         fn encode(zelf: Self) -> TruncatedU64<Self> {
-            TruncatedU64::new((zelf as *mut T).expose_provenance() as u64)
+            TruncatedU64::new(checked_ptr48((zelf as *mut T).expose_provenance() as u64))
         }
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called only once on a value created by `encode` and the reference is still valid
             unsafe {
-                &mut *(core::ptr::with_exposed_provenance_mut(
-                    crate::utils::sign_extend(raw.read()) as usize,
-                ))
+                &mut *(core::ptr::with_exposed_provenance_mut(sign_extend(raw.read()) as usize))
             }
-        }
-
-        fn is_rt_safe() -> bool {
-            assert_ptr_safety()
         }
     }
 
@@ -326,15 +270,13 @@ mod bit64 {
         use crate::sync::{self, Arc};
 
         // Safety:
-        // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-        //
-        // WARNING: This implementation is unsound on systems using more than 48 bits
+        // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
         unsafe impl<T> AsPackedValue for Box<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Box::into_raw(zelf);
-                TruncatedU64::new(raw.expose_provenance() as u64)
+                TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
@@ -342,26 +284,20 @@ mod bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe {
                     Box::from_raw(core::ptr::with_exposed_provenance_mut(
-                        crate::utils::sign_extend(raw.read()) as usize,
+                        sign_extend(raw.read()) as usize,
                     ))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                assert_ptr_safety()
             }
         }
 
         // Safety:
-        // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-        //
-        // WARNING: This implementation is unsound on systems using more than 48 bits
+        // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
         unsafe impl<T> AsPackedValue for Rc<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Rc::into_raw(zelf);
-                TruncatedU64::new(raw.expose_provenance() as u64)
+                TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
@@ -369,26 +305,20 @@ mod bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe {
                     Rc::from_raw(core::ptr::with_exposed_provenance(
-                        crate::utils::sign_extend(raw.read()) as usize,
+                        sign_extend(raw.read()) as usize
                     ))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                assert_ptr_safety()
             }
         }
 
         // Safety:
-        // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-        //
-        // WARNING: This implementation is unsound on systems using more than 48 bits
+        // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
         unsafe impl<T> AsPackedValue for Arc<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Arc::into_raw(zelf);
-                TruncatedU64::new(raw.expose_provenance() as u64)
+                TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
@@ -396,26 +326,20 @@ mod bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe {
                     Arc::from_raw(core::ptr::with_exposed_provenance(
-                        crate::utils::sign_extend(raw.read()) as usize,
+                        sign_extend(raw.read()) as usize
                     ))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                assert_ptr_safety()
             }
         }
 
         // Safety:
-        // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-        //
-        // WARNING: This implementation is unsound on systems using more than 48 bits
+        // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
         unsafe impl<T> AsPackedValue for rc::Weak<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = rc::Weak::into_raw(zelf);
-                TruncatedU64::new(raw.expose_provenance() as u64)
+                TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
@@ -423,26 +347,20 @@ mod bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe {
                     rc::Weak::from_raw(core::ptr::with_exposed_provenance(
-                        crate::utils::sign_extend(raw.read()) as usize,
+                        sign_extend(raw.read()) as usize
                     ))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                assert_ptr_safety()
             }
         }
 
         // Safety:
-        // This implementation assumes that pointers may be reconstructed from 48-bits using sign extenion.
-        //
-        // WARNING: This implementation is unsound on systems using more than 48 bits
+        // `encode` checks that the pointer may be reconstructed from 48 bits using sign extension.
         unsafe impl<T> AsPackedValue for sync::Weak<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = sync::Weak::into_raw(zelf);
-                TruncatedU64::new(raw.expose_provenance() as u64)
+                TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
@@ -450,14 +368,49 @@ mod bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe {
                     sync::Weak::from_raw(core::ptr::with_exposed_provenance(
-                        crate::utils::sign_extend(raw.read()) as usize,
+                        sign_extend(raw.read()) as usize,
                     ))
                 }
             }
+        }
+    }
 
-            fn is_rt_safe() -> bool {
-                assert_ptr_safety()
+    #[cfg(all(test, not(any(loom, shuttle, echeneis))))]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn canonical_ptrs() {
+            for addr in [0, 1, 0x7FFF_FFFF_FFFF, 0xFFFF_8000_0000_0000, u64::MAX] {
+                assert_eq!(sign_extend(sign_erase(checked_ptr48(addr))), addr);
             }
+        }
+
+        #[test]
+        #[should_panic(expected = "not representable with 48 bits")]
+        fn level5_ptr() {
+            checked_ptr48(1 << 47);
+        }
+
+        #[test]
+        #[should_panic(expected = "not representable with 48 bits")]
+        fn tagged_ptr() {
+            checked_ptr48(0x0B00_7FFF_0000_0000);
+        }
+
+        #[test]
+        fn bad_ptr() {
+            use crate::{MPMCQueue, StaticQueue, core::slots::Tagged64};
+
+            let q: StaticQueue<*const u8, 2, Tagged64> = StaticQueue::with_slot();
+            let valid = core::ptr::without_provenance(42);
+            let invalid = core::ptr::without_provenance(1 << 50);
+
+            assert!(q.push(valid).is_ok());
+            assert!(std::panic::catch_unwind(|| q.push(invalid)).is_err());
+            assert_eq!(q.len(), 1);
+            assert_eq!(q.pop(), Some(valid));
+            assert!(q.pop().is_none());
         }
     }
 }
@@ -490,11 +443,6 @@ mod full_bit64 {
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance(raw.read() as usize)
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -511,11 +459,6 @@ mod full_bit64 {
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance_mut(raw.read() as usize)
-        }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
         }
     }
 
@@ -536,11 +479,6 @@ mod full_bit64 {
             Self::new(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 .expect("tried to recosntruct a NonNull from 0")
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -557,11 +495,6 @@ mod full_bit64 {
             // The caller must ensure that the value was returned by `encode` and the reference is still valid
             unsafe { &*(core::ptr::with_exposed_provenance(raw.read() as usize)) }
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -577,11 +510,6 @@ mod full_bit64 {
             // Safety:
             // The caller must ensure that this is called only once on a value returned by `encode` and the reference is still valid
             unsafe { &mut *(core::ptr::with_exposed_provenance_mut(raw.read() as usize)) }
-        }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
         }
     }
 
@@ -611,11 +539,6 @@ mod full_bit64 {
                     Box::from_raw(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -633,11 +556,6 @@ mod full_bit64 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe { Rc::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize)) }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -654,11 +572,6 @@ mod full_bit64 {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe { Arc::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize)) }
-            }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
             }
         }
 
@@ -679,11 +592,6 @@ mod full_bit64 {
                     rc::Weak::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize))
                 }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -702,11 +610,6 @@ mod full_bit64 {
                 unsafe {
                     sync::Weak::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
             }
         }
     }
@@ -734,11 +637,6 @@ mod bit32 {
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance(raw.read() as usize)
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -755,11 +653,6 @@ mod bit32 {
 
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance_mut(raw.read() as usize)
-        }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
         }
     }
 
@@ -779,11 +672,6 @@ mod bit32 {
             Self::new(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 .expect("Constructing a NonNull form a null ptr wich was not obtained from encode")
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -800,11 +688,6 @@ mod bit32 {
             // The caller must ensure that this is called only on a value returned by `encode` and the reference is still valid
             unsafe { &*(core::ptr::with_exposed_provenance(raw.read() as usize)) }
         }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
-        }
     }
 
     // Safety:
@@ -820,11 +703,6 @@ mod bit32 {
             // Safety:
             // The caller must ensure that this is called only once on a value returned by `encode` and the reference is still valid
             unsafe { &mut *(core::ptr::with_exposed_provenance_mut(raw.read() as usize)) }
-        }
-
-        fn is_rt_safe() -> bool {
-            // it is always safe to encode self in size of self bytes
-            true
         }
     }
 
@@ -854,11 +732,6 @@ mod bit32 {
                     Box::from_raw(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -876,11 +749,6 @@ mod bit32 {
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe { Rc::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize)) }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -897,11 +765,6 @@ mod bit32 {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
                 unsafe { Arc::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize)) }
-            }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
             }
         }
 
@@ -922,11 +785,6 @@ mod bit32 {
                     rc::Weak::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize))
                 }
             }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
-            }
         }
 
         // Safety:
@@ -945,11 +803,6 @@ mod bit32 {
                 unsafe {
                     sync::Weak::from_raw(core::ptr::with_exposed_provenance(raw.read() as usize))
                 }
-            }
-
-            fn is_rt_safe() -> bool {
-                // it is always safe to encode self in size of self bytes
-                true
             }
         }
     }
@@ -985,8 +838,6 @@ mod tests {
                 #[allow(dead_code)]
                 static VALUE: i32 = 42;
                 const WIDTH: usize = <$type as AsPackedValue>::MIN_BIT_WIDTH;
-
-                assert!(<$type>::is_rt_safe());
 
                 let ptr1: $type = $constructor;
                 let expected = $deref(&ptr1);

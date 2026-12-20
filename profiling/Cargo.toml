@@ -10,3 +10,6 @@ dhat-heap = ["dhat"]
 [dependencies]
 nblf-queue = { path = "..", features = ["std"] }
 dhat = { version = "0.3.3", optional = true }
+
+[lints]
+workspace = true

@@ -1,5 +1,11 @@
+#[cfg(any(
+    all(target_arch = "x86_64", feature = "unsafe-ptr48"),
+    all(target_arch = "aarch64", feature = "unsafe-ptr48"),
+    not(target_pointer_width = "64"),
+    any(target_has_atomic = "128", feature = "atomic-fallback")
+))]
+use crate::tests::test_library::{drops, mpmc_ring_buf_ptr};
 use crate::tests::test_library::{
-    MaliciousCargo,
     force_push,
     len,
     len_empty_full,
@@ -11,13 +17,71 @@ use crate::tests::test_library::{
     smoke_long,
     spsc,
 };
-#[cfg(any(
-    all(target_arch = "x86_64", feature = "unsafe-ptr48"),
-    all(target_arch = "aarch64", feature = "unsafe-ptr48"),
-    not(target_pointer_width = "64"),
-    any(target_has_atomic = "128", feature = "atomic-fallback")
-))]
-use crate::tests::test_library::{drops, mpmc_ring_buf_ptr};
+
+mod const_constructible {
+    use super::*;
+    use crate::{MPMCQueue, StaticQueue};
+
+    #[test]
+    fn static_queue() {
+        static QUEUE: StaticQueue<u32, 4> = StaticQueue::new();
+
+        for round in 0..10 {
+            assert_eq!(QUEUE.capacity(), 4);
+            assert!(QUEUE.is_empty());
+            for i in 0..4 {
+                assert!(QUEUE.push(round + i).is_ok());
+            }
+            assert_eq!(QUEUE.push(42), Err(42));
+            for i in 0..4 {
+                assert_eq!(QUEUE.pop(), Some(round + i));
+            }
+            assert!(QUEUE.pop().is_none());
+        }
+    }
+
+    #[test]
+    fn smoke_impl() {
+        smoke(const { StaticQueue::<_, 2>::new() });
+    }
+
+    #[test]
+    fn mpmc_impl() {
+        mpmc(const { StaticQueue::<_, 3>::new() });
+    }
+
+    cfg_atomic_tagged64! {
+        #[test]
+        fn tagged64() {
+            use crate::core::slots::Tagged64;
+            static QUEUE: StaticQueue<u32, 2, Tagged64> = StaticQueue::with_slot();
+            assert!(QUEUE.push(1).is_ok());
+            assert_eq!(QUEUE.pop(), Some(1));
+        }
+    }
+
+    #[cfg(all(
+        any(target_arch = "x86_64", target_arch = "aarch64"),
+        feature = "unsafe-ptr48"
+    ))]
+    #[test]
+    fn tagged64_ptr() {
+        use crate::core::slots::Tagged64;
+        static QUEUE: StaticQueue<&'static u32, 2, Tagged64> = StaticQueue::with_slot();
+        assert!(QUEUE.push(&1).is_ok());
+        assert_eq!(QUEUE.pop(), Some(&1));
+    }
+
+    cfg_atomic_tagged128! {
+        #[test]
+        fn tagged128_ptr() {
+            use crate::core::slots::Tagged128;
+            static QUEUE: StaticQueue<&'static u32, 2, Tagged128> = StaticQueue::with_slot();
+            assert!(QUEUE.push(&1).is_ok());
+            assert_eq!(QUEUE.pop(), Some(&1));
+        }
+    }
+}
 
 cfg_atomic_tagged64! {
     mod tagged_ptr64 {
@@ -113,13 +177,6 @@ cfg_atomic_tagged64! {
             let q: QueueCore<BoxedBuffer<Tagged64<_>>> = QueueCore::new_in(BoxedBuffer::new(4));
             force_push(q);
         }
-
-        #[test]
-        #[should_panic]
-        fn malicious_cargo_impl() {
-            let _q: QueueCore<BoxedBuffer<Tagged64<MaliciousCargo>>> =
-                QueueCore::new_in(BoxedBuffer::new(4));
-        }
     }
 }
 
@@ -204,12 +261,6 @@ cfg_atomic_tagged128! {
         fn force_push_impl() {
             let q: QueueCore<BoxedBuffer<Tagged128<_>>> = QueueCore::new_in(BoxedBuffer::new(4));
             force_push(q);
-        }
-
-        #[test]
-        #[should_panic]
-        fn malicious_cargo_impl() {
-            let _q: QueueCore<BoxedBuffer<Tagged128<MaliciousCargo>>> = QueueCore::new_in(BoxedBuffer::new(4));
         }
     }
 }
@@ -546,12 +597,6 @@ mod growable {
     fn force_push_impl() {
         let q: DynamicQueue<_> = DynamicQueue::new(4);
         force_push(q);
-    }
-
-    #[test]
-    #[should_panic]
-    fn malicious_cargo_impl() {
-        let _q: DynamicQueue<MaliciousCargo> = DynamicQueue::new(4);
     }
 
     #[test]

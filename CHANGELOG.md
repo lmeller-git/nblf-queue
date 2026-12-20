@@ -1,3 +1,9 @@
+# Version 0.4.0
+
+- [CHANGED] `StaticQueue::new` and `StaticQueue::with_slot` are now `const`.
+- [REMOVED] [BREAKING] `AsPackedValue::is_rt_safe`. Implementations of `encode` now panic for values not reconstructable from `MIN_BIT_WIDTH` bits.
+- [CHANGED] feature `unsafe-ptr48`: each pointer is now checked when pushed, instead of one heuristic check on construction.
+
 # Version 0.3.1
 
 - [DOC] Updated docs regarding blocking and relaxation behaviour of resize.

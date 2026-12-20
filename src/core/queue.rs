@@ -26,12 +26,13 @@ pub(crate) struct QueueCore<B: Buffer> {
 }
 
 impl<B: Buffer> QueueCore<B> {
-    #[track_caller]
-    pub(crate) fn new_in(buffer: B) -> Self {
-        Self {
-            buffer,
-            head: AtomicUsize::new(0).into(),
-            tail: AtomicUsize::new(0).into(),
+    const_fn! {
+        pub(crate) const fn new_in(buffer: B) -> Self {
+            Self {
+                buffer,
+                head: CachePadded::new(AtomicUsize::new(0)),
+                tail: CachePadded::new(AtomicUsize::new(0)),
+            }
         }
     }
 }

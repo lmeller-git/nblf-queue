@@ -14,6 +14,10 @@ pub(crate) trait Slot: Default {
     const EMPTY_VALUE: Self::Storage;
     const MAX_CARGO_BIT_WIDTH: usize;
 
+    /// An empty slot, usable in const contexts.
+    #[cfg(not(any(loom, echeneis)))]
+    const CONST_NEW: Self;
+
     fn new() -> Self;
     fn components(&self) -> SlotComponents<Self>;
     fn cmpxchg(
@@ -96,7 +100,25 @@ cfg_atomic_tagged64! {
             const EMPTY_VALUE: Self::Storage = 0;
             const MAX_CARGO_BIT_WIDTH: usize = MAX_CARGO_BIT_WIDTH;
 
-            #[track_caller]
+            #[cfg(not(any(loom, echeneis)))]
+            const CONST_NEW: Self = {
+                assert!(
+                    Self::MAX_CARGO_BIT_WIDTH >= T::MIN_BIT_WIDTH,
+                    "the stored item must be representable with 48 or less bits. Consider using a `Tagged128` or a `PooledQueue`."
+                );
+
+                Self {
+                    state: AtomicU64::new(0),
+                    _data: PhantomData,
+                }
+            };
+
+            #[cfg(not(any(loom, echeneis)))]
+            fn new() -> Self {
+                Self::CONST_NEW
+            }
+
+            #[cfg(any(loom, echeneis))]
             fn new() -> Self {
                 const {
                     assert!(
@@ -104,10 +126,6 @@ cfg_atomic_tagged64! {
                         "the stored item must be representable with 48 or less bits. Consider using a `Tagged128` or a `PooledQueue`."
                     );
                 };
-
-                if Self::MAX_CARGO_BIT_WIDTH < size_of::<T>() * 8 && !<T as AsPackedValue>::is_rt_safe() {
-                    panic!("Trying to store a type that is not encodeable in a packed 64bit slot (48 bits) is unsafe. Consider using a `Tagged128` or a `PooledQueue`.");
-                }
 
                 Self {
                     state: AtomicU64::new(0),
@@ -223,7 +241,25 @@ cfg_atomic_tagged128! {
             const EMPTY_VALUE: Self::Storage = 0;
             const MAX_CARGO_BIT_WIDTH: usize = MAX_CARGO_BIT_WIDTH;
 
-            #[track_caller]
+            #[cfg(not(any(loom, echeneis)))]
+            const CONST_NEW: Self = {
+                assert!(
+                    Self::MAX_CARGO_BIT_WIDTH >= T::MIN_BIT_WIDTH,
+                    "the stored item must be representable with 64 or less bits. Consider using a `PooledQueue`."
+                );
+
+                Self {
+                    storage: AtomicU128::new(0),
+                    _data: PhantomData,
+                }
+            };
+
+            #[cfg(not(any(loom, echeneis)))]
+            fn new() -> Self {
+                Self::CONST_NEW
+            }
+
+            #[cfg(any(loom, echeneis))]
             fn new() -> Self {
                 const {
                     assert!(
@@ -231,10 +267,6 @@ cfg_atomic_tagged128! {
                         "the stored item must be representable with 64 or less bits. Consider using a `PooledQueue`."
                     );
                 };
-
-                if Self::MAX_CARGO_BIT_WIDTH < size_of::<T>() * 8 && !<T as AsPackedValue>::is_rt_safe() {
-                    panic!("Trying to store a type that is not encodeable in a packed 128bit slot (64 bits) is unsafe. Consider using a `PooledQueue`.");
-                }
 
                 Self {
                     storage: AtomicU128::new(0),

@@ -38,6 +38,19 @@ macro_rules! cfg_atomic_tagged128 {
     };
 }
 
+/// Defines a `const fn`, or a plain `fn` under loom and echeneis, as their atomics are not const constructible.
+macro_rules! const_fn {
+    ($(#[$attr:meta])* $vis:vis const fn $($rest:tt)*) => {
+        #[cfg(not(any(loom, echeneis)))]
+        $(#[$attr])*
+        $vis const fn $($rest)*
+
+        #[cfg(any(loom, echeneis))]
+        $(#[$attr])*
+        $vis fn $($rest)*
+    };
+}
+
 pub(crate) use sealed::Sealed;
 
 #[cfg(all(not(shuttle), not(loom)))]
@@ -269,9 +282,9 @@ mod tests {
                 pack!((count, (data as *const i32).cast::<u8>().expose_provenance() as u128): 64);
             let (count_, data_): (_, u128) = unpack!((val): 64);
             assert_eq!(count, count_);
-            // Safety:
-            // ptr to data or data was not modified, if components_as_tagged + from_tagged work as intended
             assert_eq!(
+                // Safety:
+                // ptr to data or data was not modified, if components_as_tagged + from_tagged work as intended
                 unsafe { *core::ptr::with_exposed_provenance::<i32>(data_ as usize) },
                 *data
             );

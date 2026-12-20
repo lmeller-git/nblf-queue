@@ -147,10 +147,6 @@ unsafe impl<T> AsPackedValue for ItemHandle<T> {
     unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
         Self::new(OwnedIdx::new(raw.read() as usize))
     }
-
-    fn is_rt_safe() -> bool {
-        true
-    }
 }
 
 pub(crate) struct Pooled<T, Q, DataBuf, IndexQ> {
@@ -263,17 +259,5 @@ mod growable {
         fn is_full(&self) -> bool {
             MPMCQueue::is_full(self)
         }
-    }
-}
-
-// cover is_rt_safe for ItemHandle<T>. This is not covered in any other case, since only ItemHandle<()>, which is zero sized is ever used.
-#[cfg(test)]
-mod tests {
-    use super::ItemHandle;
-    use crate::core::AsPackedValue;
-
-    #[test]
-    fn true_is_true() {
-        assert!(ItemHandle::<()>::is_rt_safe());
     }
 }
