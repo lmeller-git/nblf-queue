@@ -9,6 +9,7 @@
 - [DOC] Updated docs regarding blocking and relaxation behaviour of resize.
 - [DOC] Updates constructor docs and panic messages.
 - [FIXED] [BREAKING] Unsound sync bounds on slots and pools allowed sending !Send items between threads.
+- [FIXED] features `std` and `atomic-fallback` no longer pull in `mpmc-resize` (and thus `alloc`, in the case of `atomic-fallback`) without feature `dynamic`.
 
 # Version 0.3.0
 

@@ -44,11 +44,11 @@ rust-version = "1.85.0"
 
 [features]
 default = ["pool"]
-std = ["alloc", "mpmc-resize/std"]
+std = ["alloc", "mpmc-resize?/std"]
 alloc = []
 pool = []
 dynamic = ["alloc", "dep:mpmc-resize"]
-atomic-fallback = ["portable-atomic/fallback", "mpmc-resize/atomic-fallback"]
+atomic-fallback = ["portable-atomic/fallback", "mpmc-resize?/atomic-fallback"]
 unsafe-ptr48 = []
 
 [dependencies]
