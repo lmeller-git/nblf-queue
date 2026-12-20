@@ -1,4 +1,4 @@
-use mpmc_resize::{BoundedCollection, Resizable};
+use mpmc_resize::Resizable;
 
 use crate::{
     MPMCQueue,

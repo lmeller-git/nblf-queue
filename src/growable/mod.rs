@@ -40,11 +40,11 @@ where
     }
 
     fn try_push(&self, item: Self::Item) -> Result<(), Self::Item> {
-        self.push(item)
+        MPMCQueue::push(self, item)
     }
 
     fn try_pop(&self) -> Option<Self::Item> {
-        self.pop()
+        MPMCQueue::pop(self)
     }
 
     fn len(&self) -> usize {
@@ -82,31 +82,31 @@ where
 
     #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
-        self.try_push(item)
+        Resizable::try_push(self, item)
     }
 
     #[inline]
     fn pop(&self) -> Option<Self::Item> {
-        self.try_pop()
+        Resizable::try_pop(self)
     }
 
     #[inline]
     fn len(&self) -> usize {
-        BoundedCollection::len(self)
+        Resizable::len(self)
     }
 
     #[inline]
     fn capacity(&self) -> usize {
-        BoundedCollection::capacity(self)
+        Resizable::capacity(self)
     }
 
     #[inline]
     fn is_empty(&self) -> bool {
-        BoundedCollection::is_empty(self)
+        Resizable::is_empty(self)
     }
 
     #[inline]
     fn is_full(&self) -> bool {
-        BoundedCollection::is_full(self)
+        Resizable::is_full(self)
     }
 }
