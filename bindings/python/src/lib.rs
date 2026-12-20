@@ -1,3 +1,6 @@
+// these functions are only called from python, where neither hint has any effect
+#![allow(clippy::missing_inline_in_public_items, clippy::must_use_candidate)]
+
 use nblf_queue::{MPMCQueue, PooledDynamicQueue, PooledQueue, Resize};
 use pyo3::prelude::*;
 

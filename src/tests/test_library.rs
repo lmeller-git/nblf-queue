@@ -1056,7 +1056,7 @@ mod growth {
                 };
 
                 let prev_seen = rec[item as usize].swap(true, Ordering::SeqCst);
-                assert!(!prev_seen, "Duplicate item popped: {}", item);
+                assert!(!prev_seen, "Duplicate item popped: {item}");
             }
         });
 

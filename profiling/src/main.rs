@@ -25,7 +25,7 @@ fn main() {
     let now = Instant::now();
     let q = Queue::new(CAP);
     run_mpmc(q);
-    println!("completed run in {:.2}", now.elapsed().as_secs_f64())
+    println!("completed run in {:.2}", now.elapsed().as_secs_f64());
 }
 
 fn run_spsc<Q>(q: Q)
@@ -51,7 +51,7 @@ where
                 }
             }
         });
-    })
+    });
 }
 
 fn run_mpsc<Q>(q: Q)
@@ -79,7 +79,7 @@ where
                 }
             }
         });
-    })
+    });
 }
 
 fn run_mpmc<Q>(q: Q)
@@ -116,5 +116,5 @@ where
                 }
             });
         }
-    })
+    });
 }
