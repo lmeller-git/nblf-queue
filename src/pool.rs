@@ -88,12 +88,13 @@ where
 }
 // SAFETY:
 // Pool stores items of type T.
-// It uses a MPMCQueue to ensure thread-safety
+// It uses a MPMCQueue to ensure thread-safety.
+// Sharing a pool only allows moving items to other threads, which needs T: Send.
 unsafe impl<T, DataBuf, Q> Sync for Pool<T, DataBuf, Q>
 where
     DataBuf: Buffer<Slot = DataStorage<T>>,
     Q: MPMCQueue<Item = IndexStorage>,
-    T: Sync,
+    T: Send,
 {
 }
 

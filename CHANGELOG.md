@@ -2,6 +2,7 @@
 
 - [DOC] Updated docs regarding blocking and relaxation behaviour of resize.
 - [DOC] Updates constructor docs and panic messages.
+- [FIXED] [BREAKING] Unsound sync bounds on slots and pools allowed sending !Send items between threads.
 
 # Version 0.3.0
 

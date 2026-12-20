@@ -186,8 +186,10 @@ cfg_atomic_tagged64! {
         // TaggedPtr<T> is essentially a version of a type implementing PtrLike. It should have the same Send + Sync.
         unsafe impl<T: AsPackedValue + Send> Send for Tagged64<T> {}
         // SAFETY:
-        // TaggedPtr<T> is essentially a version of a type implementing PtrLike. It should have the same Send + Sync.
-        unsafe impl<T: AsPackedValue + Sync> Sync for Tagged64<T> {}
+        // A shared slot only ever moves items in or out atomically and never hands out a reference to a stored item.
+        // Sharing a slot thus allows moving items to other threads, which only needs T: Send.
+        unsafe impl<T: AsPackedValue + Send> Sync for Tagged64<T> {}
+
     }
 }
 
@@ -313,7 +315,9 @@ cfg_atomic_tagged128! {
         // TaggedPtr<T> is essentially a version of a type implementing PtrLike. It should have the same Send + Sync.
         unsafe impl<T: AsPackedValue + Send> Send for Tagged128<T> {}
         // SAFETY:
-        // TaggedPtr<T> is essentially a version of a type implementing PtrLike. It should have the same Send + Sync.
-        unsafe impl<T: AsPackedValue + Sync> Sync for Tagged128<T> {}
+        // A shared slot only ever moves items in or out atomically and never hands out a reference to a stored item.
+        // Sharing a slot thus allows moving items to other threads, which only needs T: Send.
+        unsafe impl<T: AsPackedValue + Send> Sync for Tagged128<T> {}
+
     }
 }
