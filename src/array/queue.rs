@@ -31,6 +31,8 @@ where
     const_fn! {
         /// Constructs a new `StaticQueue` with slot type `Auto`.
         /// `T` must fit into the chosen slot type
+        #[must_use]
+        #[inline]
         pub const fn new() -> Self {
             Self::with_slot::<Auto>()
         }
@@ -39,6 +41,8 @@ where
     const_fn! {
         /// Constructs a new `StaticQueue` with slot type `S`.
         /// `T` must fit into the slot type `S`
+        #[must_use]
+        #[inline]
         pub const fn with_slot<S>() -> StaticQueue<T, N, S>
         where
             S: SlotType<T>,
@@ -57,18 +61,22 @@ where
 {
     type Item = T;
 
+    #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
         self.inner.push(item)
     }
 
+    #[inline]
     fn pop(&self) -> Option<Self::Item> {
         self.inner.pop()
     }
 
+    #[inline]
     fn len(&self) -> usize {
         self.inner.len()
     }
 
+    #[inline]
     fn capacity(&self) -> usize {
         self.inner.capacity()
     }
@@ -78,7 +86,7 @@ impl<T, const N: usize> Default for StaticQueue<T, N, Auto>
 where
     T: AsPackedValue,
 {
-    #[track_caller]
+    #[inline]
     fn default() -> Self {
         Self::new()
     }
@@ -113,11 +121,15 @@ mod pooled_static {
     #[allow(private_bounds)]
     impl<T, const N: usize> PooledStaticQueue<T, N, Auto> {
         /// Constructs a new `PooledStaticQueue` with slot type `Auto`
+        #[must_use]
+        #[inline]
         pub fn new() -> Self {
             Self::with_slot::<Auto>()
         }
 
         /// Constructs a new `PooledStaticQueue` with slot type `S`
+        #[must_use]
+        #[inline]
         pub fn with_slot<S>() -> PooledStaticQueue<T, N, S>
         where
             S: SlotType<ItemHandle<T>>,
@@ -138,24 +150,29 @@ mod pooled_static {
     {
         type Item = T;
 
+        #[inline]
         fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
             self.inner.push(item)
         }
 
+        #[inline]
         fn pop(&self) -> Option<Self::Item> {
             self.inner.pop()
         }
 
+        #[inline]
         fn len(&self) -> usize {
             self.inner.len()
         }
 
+        #[inline]
         fn capacity(&self) -> usize {
             self.inner.capacity()
         }
     }
 
     impl<T, const N: usize> Default for PooledStaticQueue<T, N, Auto> {
+        #[inline]
         fn default() -> Self {
             Self::new()
         }

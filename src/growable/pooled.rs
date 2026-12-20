@@ -40,6 +40,8 @@ where
 impl<T> PooledDynamicQueue<T, Auto> {
     /// Constructs a new `PooledDynamicQueue` with capacity `size` and slot type `Auto`.
     #[track_caller]
+    #[must_use]
+    #[inline]
     pub fn new(size: usize) -> Self {
         Self::with_slot::<Auto>(size)
     }
@@ -47,6 +49,8 @@ impl<T> PooledDynamicQueue<T, Auto> {
     #[allow(private_bounds)]
     /// Constructs a new `Queue` with capacity `size` and slot type `S`.
     #[track_caller]
+    #[must_use]
+    #[inline]
     pub fn with_slot<S>(size: usize) -> PooledDynamicQueue<T, S>
     where
         S: SlotType<ItemHandle<T>>,
@@ -63,6 +67,7 @@ where
 {
     type Item = T;
 
+    #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
         self.inner.try_push(item)
     }
@@ -70,22 +75,27 @@ where
     /// This method may block on stalling pushes under concurrent resizes.
     ///
     /// For more info refer to the trait-level docs of `MPMCQueue`.
+    #[inline]
     fn pop(&self) -> Option<Self::Item> {
         self.inner.try_pop()
     }
 
+    #[inline]
     fn len(&self) -> usize {
         MPMCQueue::len(&self.inner)
     }
 
+    #[inline]
     fn capacity(&self) -> usize {
         MPMCQueue::capacity(&self.inner)
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         MPMCQueue::is_empty(&self.inner)
     }
 
+    #[inline]
     fn is_full(&self) -> bool {
         MPMCQueue::is_full(&self.inner)
     }
@@ -96,6 +106,7 @@ where
     S: SlotType<ItemHandle<T>>,
     Resizable<PooledBoxed<T, S>>: Resize,
 {
+    #[inline]
     fn resize(&self, size: usize) -> bool {
         self.inner.resize(size)
     }

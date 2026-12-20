@@ -310,12 +310,14 @@ pub trait MPMCQueue {
 
     /// Indicates whether the queue is empty.
     /// The returned value may be stale under concurrent access and should not be used for synchronization.
+    #[inline]
     fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Indicates whether the queue is full.
     /// The returned value may be stale under concurrent access and should not be used for synchronization.
+    #[inline]
     fn is_full(&self) -> bool {
         self.len() == self.capacity()
     }
@@ -341,6 +343,7 @@ pub trait MPMCQueue {
     /// assert_eq!(q.force_push(30), Some(10));
     /// assert_eq!(q.pop(), Some(20));
     /// ```
+    #[inline]
     fn force_push(&self, item: Self::Item) -> Option<Self::Item> {
         let mut item_container = None;
         self.force_push_and_do(item, |item| {
@@ -372,6 +375,7 @@ pub trait MPMCQueue {
     /// });
     /// assert_eq!(q.pop(), Some(20));
     /// ```
+    #[inline]
     fn force_push_and_do<F>(&self, mut item: Self::Item, mut f: F)
     where
         F: FnMut(Self::Item),

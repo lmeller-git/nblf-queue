@@ -41,12 +41,16 @@ where
 {
     /// Constructs a new `DynamicQueue` with capacity `size` and slot type `Auto`.
     /// `T` must fit into the chosen slot type
+    #[must_use]
+    #[inline]
     pub fn new(size: usize) -> Self {
         Self::with_slot::<Auto>(size)
     }
 
     /// Constructs a new `DynamicQueue` with capacity `size` and slot type `S`.
     /// `T` must fit into the slot type `S`
+    #[must_use]
+    #[inline]
     pub fn with_slot<S>(size: usize) -> DynamicQueue<T, S>
     where
         S: SlotType<T>,
@@ -64,26 +68,32 @@ where
 {
     type Item = T;
 
+    #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
         self.inner.try_push(item)
     }
 
+    #[inline]
     fn pop(&self) -> Option<Self::Item> {
         self.inner.try_pop()
     }
 
+    #[inline]
     fn len(&self) -> usize {
         MPMCQueue::len(&self.inner)
     }
 
+    #[inline]
     fn capacity(&self) -> usize {
         MPMCQueue::capacity(&self.inner)
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         MPMCQueue::is_empty(&self.inner)
     }
 
+    #[inline]
     fn is_full(&self) -> bool {
         MPMCQueue::is_full(&self.inner)
     }
@@ -94,6 +104,7 @@ where
     T: AsPackedValue,
     S: SlotType<T>,
 {
+    #[inline]
     fn resize(&self, size: usize) -> bool {
         self.inner.resize(size)
     }

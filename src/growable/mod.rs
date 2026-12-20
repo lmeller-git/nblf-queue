@@ -68,6 +68,7 @@ impl<T> Resize for Resizable<T>
 where
     T: BoundedCollection + MPMCQueue,
 {
+    #[inline]
     fn resize(&self, size: usize) -> bool {
         Resizable::resize(self, size)
     }
@@ -79,26 +80,32 @@ where
 {
     type Item = <T as BoundedCollection>::Item;
 
+    #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
         self.try_push(item)
     }
 
+    #[inline]
     fn pop(&self) -> Option<Self::Item> {
         self.try_pop()
     }
 
+    #[inline]
     fn len(&self) -> usize {
         BoundedCollection::len(self)
     }
 
+    #[inline]
     fn capacity(&self) -> usize {
         BoundedCollection::capacity(self)
     }
 
+    #[inline]
     fn is_empty(&self) -> bool {
         BoundedCollection::is_empty(self)
     }
 
+    #[inline]
     fn is_full(&self) -> bool {
         BoundedCollection::is_full(self)
     }

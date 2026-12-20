@@ -37,6 +37,7 @@ pub struct TruncatedU64<T> {
 }
 
 impl<T> Clone for TruncatedU64<T> {
+    #[inline]
     fn clone(&self) -> Self {
         *self
     }
@@ -45,6 +46,7 @@ impl<T> Clone for TruncatedU64<T> {
 impl<T> Copy for TruncatedU64<T> {}
 
 impl<T> Debug for TruncatedU64<T> {
+    #[inline]
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("TruncatedU64")
             .field("value", &self.v)
@@ -53,6 +55,7 @@ impl<T> Debug for TruncatedU64<T> {
 }
 
 impl<T> PartialEq for TruncatedU64<T> {
+    #[inline]
     fn eq(&self, other: &Self) -> bool {
         self.v.eq(&other.v)
     }
@@ -62,6 +65,8 @@ impl<T> Eq for TruncatedU64<T> {}
 
 impl<T> TruncatedU64<T> {
     /// Returns the raw u64 stored in this type
+    #[must_use]
+    #[inline]
     pub fn read(&self) -> u64 {
         self.v
     }
@@ -70,6 +75,8 @@ impl<T> TruncatedU64<T> {
 impl<T: AsPackedValue> TruncatedU64<T> {
     /// Contructs a new `TruncatedU64` from an u64.
     /// This method will zero the upper 64 - `T::MIN_BIT_WIDTH` bits.
+    #[must_use]
+    #[inline]
     pub fn new(mut value: u64) -> Self {
         // TODO make this a const created mask
         if T::MIN_BIT_WIDTH < 64 {
@@ -89,10 +96,12 @@ macro_rules! atomic_encode_primitive {
         unsafe impl $crate::core::AsPackedValue for $type {
             const MIN_BIT_WIDTH: usize = size_of::<$type>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> $crate::core::TruncatedU64<Self> {
                 $crate::core::TruncatedU64::new(zelf as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: $crate::core::TruncatedU64<Self>) -> Self {
                 (raw.read()) as Self
             }
@@ -107,10 +116,12 @@ macro_rules! atomic_encode_non_zero_primitive {
         unsafe impl $crate::core::AsPackedValue for $type {
             const MIN_BIT_WIDTH: usize = size_of::<$type>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> $crate::core::TruncatedU64<Self> {
                 $crate::core::TruncatedU64::new(zelf.get() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: $crate::core::TruncatedU64<Self>) -> Self {
                 Self::new(raw.read() as $raw)
                     .expect("trying to construct a NonZero from a zero value")
@@ -138,12 +149,14 @@ atomic_encode_non_zero_primitive!(NonZeroI8, i8);
 unsafe impl AsPackedValue for () {
     const MIN_BIT_WIDTH: usize = 0;
 
+    #[inline]
     fn encode(_zelf: Self) -> TruncatedU64<Self> {
         TruncatedU64::new(0)
     }
 
     // Safety:
     // nothing to do
+    #[inline]
     unsafe fn decode(_raw: TruncatedU64<Self>) -> Self {}
 }
 
@@ -179,10 +192,12 @@ mod bit64 {
     {
         const MIN_BIT_WIDTH: usize = 48;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(checked_ptr48(zelf.expose_provenance() as u64))
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance(sign_extend(raw.read()) as usize)
         }
@@ -196,10 +211,12 @@ mod bit64 {
     {
         const MIN_BIT_WIDTH: usize = 48;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(checked_ptr48(zelf.expose_provenance() as u64))
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance_mut(sign_extend(raw.read()) as usize)
         }
@@ -213,10 +230,12 @@ mod bit64 {
     {
         const MIN_BIT_WIDTH: usize = 48;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(checked_ptr48(zelf.as_ptr().expose_provenance() as u64))
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             Self::new(core::ptr::with_exposed_provenance_mut(
                 sign_extend(raw.read()) as usize,
@@ -230,10 +249,12 @@ mod bit64 {
     unsafe impl<T> AsPackedValue for &'static T {
         const MIN_BIT_WIDTH: usize = 48;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(checked_ptr48((zelf as *const T).expose_provenance() as u64))
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called on a value created by `encode` and the reference is still valid
@@ -246,10 +267,12 @@ mod bit64 {
     unsafe impl<T> AsPackedValue for &'static mut T {
         const MIN_BIT_WIDTH: usize = 48;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(checked_ptr48((zelf as *mut T).expose_provenance() as u64))
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called only once on a value created by `encode` and the reference is still valid
@@ -274,11 +297,13 @@ mod bit64 {
         unsafe impl<T> AsPackedValue for Box<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Box::into_raw(zelf);
                 TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -295,11 +320,13 @@ mod bit64 {
         unsafe impl<T> AsPackedValue for Rc<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Rc::into_raw(zelf);
                 TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -316,11 +343,13 @@ mod bit64 {
         unsafe impl<T> AsPackedValue for Arc<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Arc::into_raw(zelf);
                 TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -337,11 +366,13 @@ mod bit64 {
         unsafe impl<T> AsPackedValue for rc::Weak<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = rc::Weak::into_raw(zelf);
                 TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -358,11 +389,13 @@ mod bit64 {
         unsafe impl<T> AsPackedValue for sync::Weak<T> {
             const MIN_BIT_WIDTH: usize = 48;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = sync::Weak::into_raw(zelf);
                 TruncatedU64::new(checked_ptr48(raw.expose_provenance() as u64))
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -436,10 +469,12 @@ mod full_bit64 {
     {
         const MIN_BIT_WIDTH: usize = 64;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance(raw.read() as usize)
         }
@@ -453,10 +488,12 @@ mod full_bit64 {
     {
         const MIN_BIT_WIDTH: usize = 64;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance_mut(raw.read() as usize)
         }
@@ -471,10 +508,12 @@ mod full_bit64 {
     {
         const MIN_BIT_WIDTH: usize = 64;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.as_ptr().expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             Self::new(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 .expect("tried to recosntruct a NonNull from 0")
@@ -486,10 +525,12 @@ mod full_bit64 {
     unsafe impl<T> AsPackedValue for &'static T {
         const MIN_BIT_WIDTH: usize = 64;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new((zelf as *const T).expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that the value was returned by `encode` and the reference is still valid
@@ -502,10 +543,12 @@ mod full_bit64 {
     unsafe impl<T> AsPackedValue for &'static mut T {
         const MIN_BIT_WIDTH: usize = 64;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new((zelf as *mut T).expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called only once on a value returned by `encode` and the reference is still valid
@@ -528,10 +571,12 @@ mod full_bit64 {
         unsafe impl<T> AsPackedValue for Box<T> {
             const MIN_BIT_WIDTH: usize = 64;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 TruncatedU64::new(Box::into_raw(zelf).expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value returned by `encode` and the allocation is still valid
@@ -546,11 +591,13 @@ mod full_bit64 {
         unsafe impl<T> AsPackedValue for Rc<T> {
             const MIN_BIT_WIDTH: usize = 64;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Rc::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -563,11 +610,13 @@ mod full_bit64 {
         unsafe impl<T> AsPackedValue for Arc<T> {
             const MIN_BIT_WIDTH: usize = 64;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Arc::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -580,11 +629,13 @@ mod full_bit64 {
         unsafe impl<T> AsPackedValue for rc::Weak<T> {
             const MIN_BIT_WIDTH: usize = 64;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = rc::Weak::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -599,11 +650,13 @@ mod full_bit64 {
         unsafe impl<T> AsPackedValue for sync::Weak<T> {
             const MIN_BIT_WIDTH: usize = 64;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = sync::Weak::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -630,10 +683,12 @@ mod bit32 {
     {
         const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance(raw.read() as usize)
         }
@@ -647,10 +702,12 @@ mod bit32 {
     {
         const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             core::ptr::with_exposed_provenance_mut(raw.read() as usize)
         }
@@ -664,10 +721,12 @@ mod bit32 {
     {
         const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new(zelf.as_ptr().expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             Self::new(core::ptr::with_exposed_provenance_mut(raw.read() as usize))
                 .expect("Constructing a NonNull form a null ptr wich was not obtained from encode")
@@ -679,10 +738,12 @@ mod bit32 {
     unsafe impl<T> AsPackedValue for &'static T {
         const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new((zelf as *const T).expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called only on a value returned by `encode` and the reference is still valid
@@ -695,10 +756,12 @@ mod bit32 {
     unsafe impl<T> AsPackedValue for &'static mut T {
         const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+        #[inline]
         fn encode(zelf: Self) -> TruncatedU64<Self> {
             TruncatedU64::new((zelf as *mut T).expose_provenance() as u64)
         }
 
+        #[inline]
         unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
             // Safety:
             // The caller must ensure that this is called only once on a value returned by `encode` and the reference is still valid
@@ -721,10 +784,12 @@ mod bit32 {
         unsafe impl<T> AsPackedValue for Box<T> {
             const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 TruncatedU64::new(Box::into_raw(zelf).expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value returned by `encode` and the allocation is still valid
@@ -739,11 +804,13 @@ mod bit32 {
         unsafe impl<T> AsPackedValue for Rc<T> {
             const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Rc::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -756,11 +823,13 @@ mod bit32 {
         unsafe impl<T> AsPackedValue for Arc<T> {
             const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = Arc::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -773,11 +842,13 @@ mod bit32 {
         unsafe impl<T> AsPackedValue for rc::Weak<T> {
             const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = rc::Weak::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid
@@ -792,11 +863,13 @@ mod bit32 {
         unsafe impl<T> AsPackedValue for sync::Weak<T> {
             const MIN_BIT_WIDTH: usize = size_of::<usize>() * 8;
 
+            #[inline]
             fn encode(zelf: Self) -> TruncatedU64<Self> {
                 let raw = sync::Weak::into_raw(zelf);
                 TruncatedU64::new(raw.expose_provenance() as u64)
             }
 
+            #[inline]
             unsafe fn decode(raw: TruncatedU64<Self>) -> Self {
                 // Safety:
                 // The caller must ensure that this is called only once on a value created by `encode` and the underlying allocation is still valid

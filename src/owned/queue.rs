@@ -32,12 +32,16 @@ where
 {
     /// Constructs a new `Queue` with capacity `size` and slot type `Auto`.
     /// `T` must fit into the chosen slot type
+    #[must_use]
+    #[inline]
     pub fn new(size: usize) -> Self {
         Self::with_slot::<Auto>(size)
     }
 
     /// Constructs a new `Queue` with capacity `size` and slot type `S`.
     /// `T` must fit into the slot type `S`
+    #[must_use]
+    #[inline]
     pub fn with_slot<S>(size: usize) -> Queue<T, S>
     where
         S: SlotType<T>,
@@ -55,18 +59,22 @@ where
 {
     type Item = T;
 
+    #[inline]
     fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
         self.inner.push(item)
     }
 
+    #[inline]
     fn pop(&self) -> Option<Self::Item> {
         self.inner.pop()
     }
 
+    #[inline]
     fn len(&self) -> usize {
         self.inner.len()
     }
 
+    #[inline]
     fn capacity(&self) -> usize {
         self.inner.capacity()
     }
@@ -96,11 +104,15 @@ mod pooled_queue {
     #[allow(private_bounds)]
     impl<T> PooledQueue<T, Auto> {
         /// Constructs a new `PooledQueue` with capacity `size` and slot type `Auto`
+        #[must_use]
+        #[inline]
         pub fn new(size: usize) -> Self {
             Self::with_slot::<Auto>(size)
         }
 
         /// Constructs a new `PooledQueue` with capacity `size` and slot type `S`
+        #[must_use]
+        #[inline]
         pub fn with_slot<S>(size: usize) -> PooledQueue<T, S>
         where
             S: SlotType<ItemHandle<T>>,
@@ -149,18 +161,22 @@ mod pooled_queue {
     {
         type Item = T;
 
+        #[inline]
         fn push(&self, item: Self::Item) -> Result<(), Self::Item> {
             self.inner.push(item)
         }
 
+        #[inline]
         fn pop(&self) -> Option<Self::Item> {
             self.inner.pop()
         }
 
+        #[inline]
         fn len(&self) -> usize {
             self.inner.len()
         }
 
+        #[inline]
         fn capacity(&self) -> usize {
             self.inner.capacity()
         }

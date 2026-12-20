@@ -19,7 +19,6 @@ impl<T, DataBuf, Q> Pool<T, DataBuf, Q>
 where
     Q: MPMCQueue<Item = IndexStorage>,
 {
-    #[track_caller]
     fn new(data_buf: DataBuf, index_queue: Q) -> Self {
         let cap = index_queue.capacity();
         for i in 0..cap {
@@ -136,10 +135,11 @@ unsafe impl<T> AsPackedValue for ItemHandle<T> {
     const MIN_BIT_WIDTH: usize = 48;
 
     fn encode(zelf: Self) -> TruncatedU64<Self> {
-        debug_assert!(
+        assert!(
             zelf.idx.idx <= 2_usize.pow(48),
             "Used an ItemHandle with an incompatible index. This either means misuse of the API,
-            or that the capacity of the used pool is too high. The capacity of the pool should not exceed 2^48."
+            or that the capacity of the used pool is too high.
+            The capacity of the pool should not exceed 2^48 items."
         );
         TruncatedU64::new(zelf.idx() as u64)
     }
@@ -158,7 +158,6 @@ impl<T, Q, DataBuf, IndexQ> Pooled<T, Q, DataBuf, IndexQ>
 where
     IndexQ: MPMCQueue<Item = IndexStorage>,
 {
-    #[track_caller]
     pub(crate) fn new_from(queue: Q, data_buf: DataBuf, idx_buf: IndexQ) -> Self {
         Self {
             q: queue,
