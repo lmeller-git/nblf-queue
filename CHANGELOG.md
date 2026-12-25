@@ -1,4 +1,4 @@
-# Unreleased
+# Version 0.4.1
 
 - [FIXED] The crate now also compiles with `--cfg loom`, `--cfg shuttle` or `--cfg echeneis` under non test runs.
 - [FIXED] `--cfg loom` builds on targets with native 128 bit atomics.
