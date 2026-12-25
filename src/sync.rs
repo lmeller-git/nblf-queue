@@ -3,14 +3,14 @@
 
 #[cfg(all(not(loom), not(shuttle), not(echeneis)))]
 pub(crate) use core_::*;
-#[cfg(all(echeneis, test))]
+#[cfg(echeneis)]
 pub(crate) use echeneis_::*;
-#[cfg(all(loom, test))]
+#[cfg(loom)]
 pub(crate) use loom_::*;
-#[cfg(all(shuttle, test))]
+#[cfg(shuttle)]
 pub(crate) use shuttle_::*;
 
-#[cfg(all(shuttle, test))]
+#[cfg(shuttle)]
 mod shuttle_ {
     #[allow(unused_imports)]
     pub(crate) use shuttle::hint;
@@ -42,17 +42,50 @@ mod shuttle_ {
     }
 }
 
-#[cfg(all(loom, test))]
+#[cfg(loom)]
 mod loom_ {
     // no Weak in loom
     pub(crate) use std::sync::Weak;
 
-    pub(crate) use loom::{
-        cell,
-        hint,
-        sync::{Arc, atomic},
-        thread,
-    };
+    pub(crate) use loom::{cell, hint, sync::Arc, thread};
+
+    pub(crate) mod atomic {
+        pub(crate) use loom::sync::atomic::*;
+
+        /// loom has no `AtomicU128`, so it is modelled with a mutex.
+        /// This is stronger than a real atomic: the passed orderings are ignored.
+        #[cfg(target_has_atomic = "128")]
+        #[derive(Debug)]
+        pub(crate) struct AtomicU128(loom::sync::Mutex<u128>);
+
+        #[cfg(target_has_atomic = "128")]
+        impl AtomicU128 {
+            pub(crate) fn new(value: u128) -> Self {
+                Self(loom::sync::Mutex::new(value))
+            }
+
+            pub(crate) fn load(&self, _order: Ordering) -> u128 {
+                *self.0.lock().unwrap()
+            }
+
+            pub(crate) fn compare_exchange(
+                &self,
+                current: u128,
+                new: u128,
+                _success: Ordering,
+                _failure: Ordering,
+            ) -> Result<u128, u128> {
+                let mut value = self.0.lock().unwrap();
+                let previous = *value;
+                if previous == current {
+                    *value = new;
+                    Ok(previous)
+                } else {
+                    Err(previous)
+                }
+            }
+        }
+    }
 }
 
 #[cfg(all(not(loom), not(shuttle), not(echeneis)))]
@@ -87,7 +120,7 @@ mod core_ {
     pub(crate) use portable_atomic as atomic;
 }
 
-#[cfg(all(echeneis, test))]
+#[cfg(echeneis)]
 mod echeneis_ {
     pub(crate) use echeneis::sync::atomic;
     pub(crate) mod cell {

@@ -7,6 +7,9 @@ test-rs:
     cargo test --locked --no-default-features --all-targets
     cargo test --locked --no-default-features --doc
     cargo +nightly miri test --locked --all-features
+    RUSTFLAGS="--cfg loom" cargo check --locked --lib --all-features
+    RUSTFLAGS="--cfg shuttle" cargo check --locked --lib --all-features
+    RUSTFLAGS="--cfg echeneis" cargo check --locked --lib --all-features
     LOOM_MAX_PREEMPTIONS=2 RUSTFLAGS="--cfg loom" cargo test --locked --lib --all-features --release
     RUSTFLAGS="--cfg shuttle" cargo test --locked --lib --all-features
     RUSTFLAGS="--cfg echeneis" cargo test --locked --lib --all-features

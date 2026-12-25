@@ -203,7 +203,7 @@
 //! IPDPS 2025 - 39th International Parallel & Distributed Processing Symposium, IEEE, Jun 2025,
 //! Milan, Italy. hal-04851700v2
 
-#![cfg_attr(not(any(feature = "std", test)), no_std)]
+#![cfg_attr(not(any(feature = "std", test, loom)), no_std)]
 #![deny(missing_docs)]
 #![deny(clippy::missing_safety_doc, clippy::undocumented_unsafe_blocks)]
 #![warn(unsafe_op_in_unsafe_fn)]
@@ -211,7 +211,8 @@
 #[cfg(any(feature = "alloc", test))]
 extern crate alloc;
 
-#[cfg(any(feature = "std", test))]
+// loom has no `Weak`, so `std::sync::Weak` is used in its place
+#[cfg(any(feature = "std", test, loom))]
 extern crate std;
 
 #[macro_use]

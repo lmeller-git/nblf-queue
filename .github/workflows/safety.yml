@@ -86,6 +86,11 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # branch=master
         with:
           toolchain: stable
+      # consumers compile this crate with the cfg, but without `test`
+      - name: cargo check loom
+        run: cargo check --lib --all-features
+        env:
+          RUSTFLAGS: "--cfg loom"
       - name: cargo test loom
         run: cargo test --lib --all-features --release
         env:
@@ -102,6 +107,11 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # branch=master
         with:
           toolchain: stable
+      # consumers compile this crate with the cfg, but without `test`
+      - name: cargo check shuttle
+        run: cargo check --lib --all-features
+        env:
+          RUSTFLAGS: "--cfg shuttle"
       - name: cargo test shuttle
         run: cargo test --lib --all-features
         env:
@@ -116,6 +126,11 @@ jobs:
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # branch=master
         with:
           toolchain: stable
+      # consumers compile this crate with the cfg, but without `test`
+      - name: cargo check echeneis
+        run: cargo check --lib --all-features
+        env:
+          RUSTFLAGS: "--cfg echeneis"
       - name: cargo test echeneis
         run: cargo test --lib --all-features
         env:
